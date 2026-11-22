@@ -1,0 +1,67 @@
+# layerscape Linux 7.3 build notes
+
+This file documents the out-of-tree packages that do not build against
+Linux 7.3 on layerscape, and the patches used to make them work.
+**Compile-tested subtargets (`CONFIG_TESTING_KERNEL=y`; seed config used):**
+- `armv7` — `knowngood.config` (Linux 7.3.7).
+- `armv8_64b` — `knowngood2.config` (Linux 7.3.8).
+
+## Kernel and target prerequisites
+
+The following target changes were made to enable a Linux 7.3 build for layerscape:
+
+- `target/linux/layerscape/Makefile`
+  - `KERNEL_TESTING_PATCHVER:=7.3` added to enable 7.3 kernel builds.
+- `target/linux/layerscape/patches-7.3`
+  - 7 patches refreshed to apply cleanly on 7.3 against the generic backport/pending/hack set:
+    `302-arm64-dts-ls1012a-update-with-ppfe-support.patch`,
+    `306-gpio-74x164-add-support-for-nxp-74lv164.patch`,
+    `307-arm64-dts-layerscape-add-WatchGuard-Firebox-T40.patch`,
+    `400-LF-20-3-mtd-spi-nor-Use-1-bit-mode-of-spansion-s25fs.patch`,
+    `701-staging-add-fsl_ppfe-driver.patch`,
+    `702-net-accept-phy-mode-sgmii-2500-as-2500base-x.patch`,
+    `901-arm64-of-add-CMDLINE_OVERRIDE-support.patch`.
+
+- `target/linux/layerscape/config-7.3`
+  - 155 new defaults appended to config-7.3 (unique `CONFIG_*` symbols added in 4/4).
+
+## Feed packages that need patches
+
+The following feed packages require patches to build against Linux 7.3 on layerscape:
+
+- **`netatop` / `kmod-netatop`**
+  - Failure without patch: implicit declaration of `strncpy`; missing `<linux/string.h>`
+  - Patch: `200-kernel-7.3-string-api.patch`
+  - Location: `feeds/packages/admin/netatop/patches/`
+- **`xtables-addons` / `kmod-nf-nathelper-rtsp`**
+  - Failure without patch: removed `strncpy`; `nf_conntrack_helper.tuple` removed; new `nf_conntrack_helper_register()` signature
+  - Patch: `700-kernel-7.3-string-api.patch`, `701-rtsp-kernel-helper-api.patch`
+  - Location: `feeds/packages/net/xtables-addons/patches/`
+
+### netatop
+
+Linux 7.3 removed the legacy string helpers used by the module. The patch
+includes `<linux/string.h>` and replaces `strncpy` with `memcpy_and_pad()`.
+
+### xtables-addons
+
+Two separate API changes are handled:
+
+- `700-kernel-7.3-string-api.patch` replaces removed `strncpy` usage.
+- `701-rtsp-kernel-helper-api.patch` adapts to the new `nf_conntrack_helper`
+  layout (`nfproto` / `l4proto` instead of `tuple`) and the new
+  `nf_conntrack_helper_register(helper, &ptr)` signature.
+
+## Materialising the feed patches
+
+The `target/linux/generic/hack-7.3/*-kernel-7.3.patch` files are meta-patches.
+They create the actual feed patch files listed above and must be applied once
+to the OpenWrt tree:
+
+```sh
+for p in \
+    target/linux/generic/hack-7.3/netatop-kernel-7.3.patch \
+    target/linux/generic/hack-7.3/xtables-addons-kernel-7.3.patch; do
+    patch -p1 -N < "$p" || true
+done
+```
