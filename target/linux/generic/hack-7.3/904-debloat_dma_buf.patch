@@ -14,7 +14,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
 
 --- a/drivers/base/Kconfig
 +++ b/drivers/base/Kconfig
-@@ -213,7 +213,7 @@ config SOC_BUS
+@@ -213,7 +213,7 @@
  source "drivers/base/regmap/Kconfig"
  
  config DMA_SHARED_BUFFER
@@ -23,51 +23,194 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
  	default n
  	select IRQ_WORK
  	help
+--- a/drivers/dma-buf/dma-buf.c
++++ b/drivers/dma-buf/dma-buf.c
+@@ -1857,6 +1857,20 @@
+ }
+ #endif
+ 
++#ifdef MODULE
++int __init dma_fence_init_stub(void);
++#ifdef CONFIG_LOCKDEP
++int __init dma_resv_lockdep(void);
++#endif
++#ifdef CONFIG_SW_SYNC
++int __init sync_debugfs_init(void);
++#endif
++#ifdef CONFIG_UDMABUF
++int __init udmabuf_dev_init(void);
++void __exit udmabuf_dev_exit(void);
++#endif
++#endif
++
+ static int __init dma_buf_init(void)
+ {
+ 	dma_buf_mnt = kern_mount(&dma_buf_fs_type);
+@@ -1864,6 +1878,18 @@
+ 		return PTR_ERR(dma_buf_mnt);
+ 
+ 	dma_buf_init_debugfs();
++#ifdef MODULE
++	dma_fence_init_stub();
++#ifdef CONFIG_LOCKDEP
++	dma_resv_lockdep();
++#endif
++#ifdef CONFIG_SW_SYNC
++	sync_debugfs_init();
++#endif
++#ifdef CONFIG_UDMABUF
++	udmabuf_dev_init();
++#endif
++#endif
+ 	return 0;
+ }
+ subsys_initcall(dma_buf_init);
+@@ -1871,6 +1897,12 @@
+ static void __exit dma_buf_deinit(void)
+ {
+ 	dma_buf_uninit_debugfs();
++#ifdef MODULE
++#ifdef CONFIG_UDMABUF
++	udmabuf_dev_exit();
++#endif
++#endif
+ 	kern_unmount(dma_buf_mnt);
+ }
+-__exitcall(dma_buf_deinit);
++module_exit(dma_buf_deinit);
++MODULE_LICENSE("GPL");
+--- a/drivers/dma-buf/dma-fence.c
++++ b/drivers/dma-buf/dma-fence.c
+@@ -120,7 +120,8 @@
+ 	.get_timeline_name = dma_fence_stub_get_name,
+ };
+ 
+-static int __init dma_fence_init_stub(void)
++int __init dma_fence_init_stub(void);
++int __init dma_fence_init_stub(void)
+ {
+ 	dma_fence_init(&dma_fence_stub, &dma_fence_stub_ops, NULL, 0, 0);
+ 	set_bit(DMA_FENCE_FLAG_ENABLE_SIGNAL_BIT,
+@@ -128,7 +129,9 @@
+ 	dma_fence_signal(&dma_fence_stub);
+ 	return 0;
+ }
++#ifndef MODULE
+ subsys_initcall(dma_fence_init_stub);
++#endif
+ 
+ /**
+  * dma_fence_get_stub - return a signaled fence
+--- a/drivers/dma-buf/dma-resv.c
++++ b/drivers/dma-buf/dma-resv.c
+@@ -772,7 +772,8 @@
+ EXPORT_SYMBOL_GPL(dma_resv_describe);
+ 
+ #if IS_ENABLED(CONFIG_LOCKDEP)
+-static int __init dma_resv_lockdep(void)
++int __init dma_resv_lockdep(void);
++int __init dma_resv_lockdep(void)
+ {
+ 	struct mm_struct *mm = mm_alloc();
+ 	struct ww_acquire_ctx ctx;
+@@ -814,5 +815,7 @@
+ 
+ 	return 0;
+ }
++#ifndef MODULE
+ subsys_initcall(dma_resv_lockdep);
+ #endif
++#endif
 --- a/drivers/dma-buf/Makefile
 +++ b/drivers/dma-buf/Makefile
-@@ -1,12 +1,15 @@
+@@ -1,11 +1,14 @@
  # SPDX-License-Identifier: GPL-2.0-only
 -obj-y := dma-buf.o dma-fence.o dma-fence-array.o dma-fence-chain.o \
 +obj-$(CONFIG_DMA_SHARED_BUFFER) := dma-shared-buffer.o
 +
 +dma-buf-objs-y := dma-buf.o dma-fence.o dma-fence-array.o dma-fence-chain.o \
- 	 dma-fence-unwrap.o dma-resv.o
+ 	 dma-fence-unwrap.o dma-resv.o dma-buf-mapping.o
 -obj-$(CONFIG_DMABUF_HEAPS)	+= dma-heap.o
 -obj-$(CONFIG_DMABUF_HEAPS)	+= heaps/
 -obj-$(CONFIG_SYNC_FILE)		+= sync_file.o
 -obj-$(CONFIG_SW_SYNC)		+= sw_sync.o sync_debug.o
 -obj-$(CONFIG_UDMABUF)		+= udmabuf.o
--obj-$(CONFIG_DMABUF_SYSFS_STATS) += dma-buf-sysfs-stats.o
 +dma-buf-objs-$(CONFIG_DMABUF_HEAPS)	+= dma-heap.o
 +dma-buf-objs-$(CONFIG_DMABUF_HEAPS_SYSTEM)	+= heaps/system_heap.o
 +dma-buf-objs-$(CONFIG_DMABUF_HEAPS_CMA)	+= heaps/cma_heap.o
 +dma-buf-objs-$(CONFIG_SYNC_FILE)	+= sync_file.o
 +dma-buf-objs-$(CONFIG_SW_SYNC)		+= sw_sync.o sync_debug.o
 +dma-buf-objs-$(CONFIG_UDMABUF)		+= udmabuf.o
-+dma-buf-objs-$(CONFIG_DMABUF_SYSFS_STATS) += dma-buf-sysfs-stats.o
  
- dmabuf_selftests-y := \
- 	selftest.o \
-@@ -15,4 +18,6 @@ dmabuf_selftests-y := \
- 	st-dma-fence-unwrap.o \
+ dmabuf_kunit-y := \
+ 	st-dma-fence.o \
+@@ -14,3 +17,5 @@
  	st-dma-resv.o
  
--obj-$(CONFIG_DMABUF_SELFTESTS)	+= dmabuf_selftests.o
-+dma-buf-objs-$(CONFIG_DMABUF_SELFTESTS)	+= dmabuf_selftests.o
+ obj-$(CONFIG_DMABUF_KUNIT_TEST) += dmabuf_kunit.o
 +
 +dma-shared-buffer-objs :=  $(dma-buf-objs-y)
---- a/drivers/dma-buf/dma-buf.c
-+++ b/drivers/dma-buf/dma-buf.c
-@@ -1739,4 +1739,5 @@ static void __exit dma_buf_deinit(void)
- 	kern_unmount(dma_buf_mnt);
- 	dma_buf_uninit_sysfs_statistics();
+--- a/drivers/dma-buf/sync_debug.c
++++ b/drivers/dma-buf/sync_debug.c
+@@ -105,7 +105,8 @@
+ 
+ DEFINE_SHOW_ATTRIBUTE(sync_info_debugfs);
+ 
+-static __init int sync_debugfs_init(void)
++int __init sync_debugfs_init(void);
++int __init sync_debugfs_init(void)
+ {
+ 	dbgfs = debugfs_create_dir("sync", NULL);
+ 
+@@ -121,4 +122,6 @@
+ 
+ 	return 0;
  }
--__exitcall(dma_buf_deinit);
-+module_exit(dma_buf_deinit);
-+MODULE_LICENSE("GPL");
++#ifndef MODULE
+ late_initcall(sync_debugfs_init);
++#endif
+--- a/drivers/dma-buf/udmabuf.c
++++ b/drivers/dma-buf/udmabuf.c
+@@ -519,7 +519,8 @@
+ 	.fops           = &udmabuf_fops,
+ };
+ 
+-static int __init udmabuf_dev_init(void)
++int __init udmabuf_dev_init(void);
++int __init udmabuf_dev_init(void)
+ {
+ 	int ret;
+ 
+@@ -540,12 +541,15 @@
+ 	return 0;
+ }
+ 
+-static void __exit udmabuf_dev_exit(void)
++void __exit udmabuf_dev_exit(void);
++void __exit udmabuf_dev_exit(void)
+ {
+ 	misc_deregister(&udmabuf_misc);
+ }
+ 
++#ifndef MODULE
+ module_init(udmabuf_dev_init)
+ module_exit(udmabuf_dev_exit)
++#endif
+ 
+ MODULE_AUTHOR("Gerd Hoffmann <kraxel@redhat.com>");
+--- a/fs/d_path.c
++++ b/fs/d_path.c
+@@ -316,6 +316,7 @@
+ 	start = buffer + (buflen - sz);
+ 	return memmove(start, buffer, sz);
+ }
++EXPORT_SYMBOL_GPL(dynamic_dname);
+ 
+ char *simple_dname(struct dentry *dentry, char *buffer, int buflen)
+ {
 --- a/kernel/sched/core.c
 +++ b/kernel/sched/core.c
-@@ -4423,6 +4423,7 @@ int wake_up_state(struct task_struct *p,
+@@ -4580,6 +4580,7 @@
  {
  	return try_to_wake_up(p, state, 0);
  }
@@ -75,22 +218,12 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
  
  /*
   * Perform scheduler related setup for a newly forked process p.
---- a/fs/d_path.c
-+++ b/fs/d_path.c
-@@ -314,6 +314,7 @@ char *dynamic_dname(char *buffer, int bu
- 	buffer += buflen - sz;
- 	return memcpy(buffer, temp, sz);
- }
-+EXPORT_SYMBOL_GPL(dynamic_dname);
- 
- char *simple_dname(struct dentry *dentry, char *buffer, int buflen)
- {
 --- a/net/Kconfig
 +++ b/net/Kconfig
-@@ -75,7 +75,7 @@ config SKB_EXTENSIONS
+@@ -74,7 +74,7 @@
+ 
  config NET_DEVMEM
  	def_bool y
- 	select GENERIC_ALLOCATOR
 -	depends on DMA_SHARED_BUFFER
 +	depends on DMA_SHARED_BUFFER=y
  	depends on PAGE_POOL
