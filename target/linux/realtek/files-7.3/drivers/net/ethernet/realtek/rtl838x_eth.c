@@ -186,16 +186,13 @@ static bool rteth_838x_decode_tag(struct rteth_frag *frag, struct rteth_dsa_tag 
 	t->crc_error = t->reason == 13;
 
 	pr_debug("Reason: %d\n", t->reason);
-	/* A tc trap rule sets ACL_HIT. A frame trapped for its unknown source
-	 * address, as on a locked port, sets NEW_SA and has no reason.
-	 */
-	if (t->reason == 2 || /* NIC_RX_REASON_RMA */
-	    t->reason == 6 || /* NIC_RX_REASON_SPECIAL_TRAP */
-	    frag->cpu_tag[2] & BIT(11) ||
-	    (!t->reason && frag->cpu_tag[4] & BIT(7)))
-		t->l2_offloaded = 0;
-	else
+	/* A tc trap rule sets ACL_HIT */
+	if (t->reason != 2 && /* NIC_RX_REASON_RMA */
+	    t->reason != 6 && /* NIC_RX_REASON_SPECIAL_TRAP */
+	    !(frag->cpu_tag[2] & BIT(11)))
 		t->l2_offloaded = 1;
+	else
+		t->l2_offloaded = 0;
 
 	return t->l2_offloaded;
 }
@@ -210,15 +207,12 @@ static bool rteth_839x_decode_tag(struct rteth_frag *frag, struct rteth_dsa_tag 
 
 	pr_debug("Reason: %d\n", t->reason);
 	/* A tc trap rule leaves REASON 0 and sets ACL_HIT with its PIE row in
-	 * ACL_IDX. L3 rules set ACL_HIT too, from rows of their own. A frame
-	 * trapped for its unknown source address, as on a locked port, sets
-	 * NEW_SA and has no reason.
+	 * ACL_IDX. L3 rules set ACL_HIT too, from rows of their own.
 	 */
 	if ((t->reason >= 7 && t->reason <= 13) || /* NIC_RX_REASON_RMA */
 	    (t->reason >= 23 && t->reason <= 25) || /* NIC_RX_REASON_SPECIAL_TRAP */
 	    ((frag->cpu_tag[3] & BIT(15)) &&
-	     (frag->cpu_tag[2] & 0xfff) < RTL839X_PIE_L3_FIRST) ||
-	    (!t->reason && frag->cpu_tag[5] & BIT(7)))
+	     (frag->cpu_tag[2] & 0xfff) < RTL839X_PIE_L3_FIRST))
 		t->l2_offloaded = 0;
 	else
 		t->l2_offloaded = 1;
@@ -232,11 +226,7 @@ static bool rteth_93xx_decode_tag(struct rteth_frag *frag, struct rteth_dsa_tag 
 	t->queue = (frag->cpu_tag[2] >> 11) & 0x1f;
 	t->reason = frag->cpu_tag[7] & 0x3f;
 	t->crc_error = frag->cpu_tag[1] & BIT(6);
-	/* A frame trapped for its unknown source address, as on a locked port,
-	 * sets NEW_SA and has no reason.
-	 */
-	t->l2_offloaded = !((t->reason >= 19 && t->reason <= 28) || t->reason == 55 ||
-			    (!t->reason && frag->cpu_tag[6] & BIT(7)));
+	t->l2_offloaded = (t->reason >= 19 && t->reason <= 28) || t->reason == 55 ? 0 : 1;
 
 	if (t->reason != 63)
 		pr_debug("%s: Reason %d, port %d, queue %d\n", __func__, t->reason, t->port, t->queue);
