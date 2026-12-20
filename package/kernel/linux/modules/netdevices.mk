@@ -204,10 +204,11 @@ define KernelPackage/libphy
   TITLE:=PHY library
   KCONFIG:=CONFIG_PHYLIB \
 	   CONFIG_PHYLIB_LEDS=y \
-	   CONFIG_MDIO_BUS
+	   CONFIG_MDIO_BUS@lt7.3
   FILES:=$(LINUX_DIR)/drivers/net/phy/libphy.ko \
-    $(LINUX_DIR)/drivers/net/phy/mdio-bus.ko
-  AUTOLOAD:=$(call AutoLoad,15,libphy mdio-bus,1)
+    $(LINUX_DIR)/drivers/net/phy/mdio-bus.ko@lt7.3 \
+    $(LINUX_DIR)/drivers/net/phy/mdio_bus.ko@ge7.3
+  AUTOLOAD:=$(call AutoLoad,15,libphy mdio-bus@lt7.3 mdio_bus@ge7.3,1)
 endef
 
 define KernelPackage/libphy/description
@@ -1768,7 +1769,7 @@ define KernelPackage/solos-pci
   SUBMENU:=$(NETWORK_DEVICES_MENU)
   TITLE:=Solos ADSL2+ multiport modem
   DEPENDS:=@PCI_SUPPORT +kmod-atm
-  KCONFIG:=CONFIG_ATM_SOLOS
+  KCONFIG:=CONFIG_ATM_SOLOS CONFIG_ATM_DRIVERS=y
   FILES:=$(LINUX_DIR)/drivers/atm/solos-pci.ko
   AUTOLOAD:=$(call AutoProbe,solos-pci)
 endef
