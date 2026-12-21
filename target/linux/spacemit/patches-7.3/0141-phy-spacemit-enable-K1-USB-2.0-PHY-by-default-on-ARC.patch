@@ -27,7 +27,7 @@ Signed-off-by: Vinod Koul <vkoul@kernel.org>
 
 --- a/drivers/phy/spacemit/Kconfig
 +++ b/drivers/phy/spacemit/Kconfig
-@@ -10,6 +10,7 @@ config PHY_SPACEMIT_K1_USB2
+@@ -22,6 +22,7 @@
  	depends on USB_COMMON
  	select GENERIC_PHY
  	select REGMAP_MMIO
