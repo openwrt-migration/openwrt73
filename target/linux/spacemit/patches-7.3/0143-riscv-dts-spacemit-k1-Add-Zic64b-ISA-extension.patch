@@ -17,7 +17,7 @@ Signed-off-by: Paul Walmsley <pjw@kernel.org>
 
 --- a/arch/riscv/boot/dts/spacemit/k1.dtsi
 +++ b/arch/riscv/boot/dts/spacemit/k1.dtsi
-@@ -55,12 +55,12 @@
+@@ -57,12 +57,12 @@
  			device_type = "cpu";
  			reg = <0>;
  			clocks = <&syscon_apmu CLK_CPU_C0_CORE>;
@@ -35,7 +35,7 @@ Signed-off-by: Paul Walmsley <pjw@kernel.org>
  					       "sscofpmf", "sstc", "svinval", "svnapot", "svpbmt";
  			riscv,cbom-block-size = <64>;
  			riscv,cbop-block-size = <64>;
-@@ -86,12 +86,12 @@
+@@ -88,12 +88,12 @@
  			device_type = "cpu";
  			reg = <1>;
  			clocks = <&syscon_apmu CLK_CPU_C0_CORE>;
@@ -53,7 +53,7 @@ Signed-off-by: Paul Walmsley <pjw@kernel.org>
  					       "sscofpmf", "sstc", "svinval", "svnapot", "svpbmt";
  			riscv,cbom-block-size = <64>;
  			riscv,cbop-block-size = <64>;
-@@ -117,12 +117,12 @@
+@@ -119,12 +119,12 @@
  			device_type = "cpu";
  			reg = <2>;
  			clocks = <&syscon_apmu CLK_CPU_C0_CORE>;
@@ -71,7 +71,7 @@ Signed-off-by: Paul Walmsley <pjw@kernel.org>
  					       "sscofpmf", "sstc", "svinval", "svnapot", "svpbmt";
  			riscv,cbom-block-size = <64>;
  			riscv,cbop-block-size = <64>;
-@@ -148,12 +148,12 @@
+@@ -150,12 +150,12 @@
  			device_type = "cpu";
  			reg = <3>;
  			clocks = <&syscon_apmu CLK_CPU_C0_CORE>;
@@ -89,7 +89,7 @@ Signed-off-by: Paul Walmsley <pjw@kernel.org>
  					       "sscofpmf", "sstc", "svinval", "svnapot", "svpbmt";
  			riscv,cbom-block-size = <64>;
  			riscv,cbop-block-size = <64>;
-@@ -179,12 +179,12 @@
+@@ -181,12 +181,12 @@
  			device_type = "cpu";
  			reg = <4>;
  			clocks = <&syscon_apmu CLK_CPU_C1_CORE>;
@@ -107,7 +107,7 @@ Signed-off-by: Paul Walmsley <pjw@kernel.org>
  					       "sscofpmf", "sstc", "svinval", "svnapot", "svpbmt";
  			riscv,cbom-block-size = <64>;
  			riscv,cbop-block-size = <64>;
-@@ -210,12 +210,12 @@
+@@ -212,12 +212,12 @@
  			device_type = "cpu";
  			reg = <5>;
  			clocks = <&syscon_apmu CLK_CPU_C1_CORE>;
@@ -125,7 +125,7 @@ Signed-off-by: Paul Walmsley <pjw@kernel.org>
  					       "sscofpmf", "sstc", "svinval", "svnapot", "svpbmt";
  			riscv,cbom-block-size = <64>;
  			riscv,cbop-block-size = <64>;
-@@ -241,12 +241,12 @@
+@@ -243,12 +243,12 @@
  			device_type = "cpu";
  			reg = <6>;
  			clocks = <&syscon_apmu CLK_CPU_C1_CORE>;
@@ -143,7 +143,7 @@ Signed-off-by: Paul Walmsley <pjw@kernel.org>
  					       "sscofpmf", "sstc", "svinval", "svnapot", "svpbmt";
  			riscv,cbom-block-size = <64>;
  			riscv,cbop-block-size = <64>;
-@@ -272,12 +272,12 @@
+@@ -274,12 +274,12 @@
  			device_type = "cpu";
  			reg = <7>;
  			clocks = <&syscon_apmu CLK_CPU_C1_CORE>;
