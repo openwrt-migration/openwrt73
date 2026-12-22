@@ -1,0 +1,98 @@
+# microchipsw Linux 7.3 build notes
+
+This file documents the out-of-tree packages that do not build against
+Linux 7.3 on microchipsw, and the patches used to make them work.
+**Compile-tested subtargets (`CONFIG_TESTING_KERNEL=y`; seed config used):**
+- `lan969x` — `knowngood.config` (Linux 7.3.11).
+
+The patches-7.3 series was re-derived from the current upstream 6.18 tree
+(1/4 copies it verbatim) and re-anchored on Linux 7.3.10; `lan969x` was
+re-tested against the current generic branch at Linux 7.3.11
+(`microchip_ev23x71a`) with the carried fan-controller patches.
+
+## Kernel and target prerequisites
+
+The following target changes were made to enable a Linux 7.3 build for microchipsw:
+
+- `target/linux/microchipsw/Makefile`
+  - `KERNEL_TESTING_PATCHVER:=7.3` added to enable 7.3 kernel builds.
+- `target/linux/microchipsw/patches-7.3`
+  - 14 outdated backports removed (now upstream in 7.3 or versioned backports):
+    `0001-v7.2-net-phy-micrel-use-dev_err_probe.patch`,
+    `0002-v7.0-phy-sparx5-serdes-make-it-selectable-for-ARCH_LAN969.patch`,
+    `0003-v6.19-reset-sparx5-add-LAN969x-support.patch`,
+    `0004-v7.0-dmaengine-at_xdmac-get-the-number-of-DMA-channels-fr.patch`,
+    `0005-v6.19-net-sparx5-lan969x-populate-netdev-of_node.patch`,
+    `0006-01-v7.1-arm64-dts-microchip-add-LAN969x-clock-header-file.patch`,
+    `0007-02-v7.1-arm64-dts-microchip-add-LAN969x-support.patch`,
+    `0008-03-v7.1-arm64-dts-microchip-add-EV23X71A-board.patch`,
+    `0010-v7.1-hwmon-sparx5-Make-it-selectable-for-ARCH_LAN969X.patch`,
+    `0011-v7.2-nvmem-lan9662-otp-add-support-for-LAN969x.patch`,
+    `0012-v7.2-arm64-dts-microchip-lan969x-add-OTP-node.patch`,
+    `0013-v7.3-net-sparx5-configure-TAS-port-link-speed.patch`,
+    `0016-v7.3-spi-atmel-quadspi-add-LAN969x-QSPI-support.patch`,
+    `0017-v7.3-arm64-dts-microchip-lan969x-add-QSPI-nodes.patch`.
+  - 11 patches refreshed to apply cleanly on 7.3 against the generic backport/pending/hack set:
+    `0019-v7.4-net-sparx5-Move-TAS-link-speed-configuration-to-spar.patch`,
+    `0020-v7.4-net-sparx5-Add-TAS-offload-support.patch`,
+    `0021-net-sparx5-lan969x-stop-the-FDMA-channels-properly.patch`,
+    `0022-net-sparx5-lan969x-free-the-FDMA-buffers-on-init-err.patch`,
+    `0023-net-sparx5-lan969x-add-a-helper-for-setting-the-MAC-.patch`,
+    `0024-net-sparx5-lan969x-pass-the-FDMA-rings-to-the-init-a.patch`,
+    `0025-net-sparx5-lan969x-size-the-FDMA-buffers-from-the-po.patch`,
+    `0026-net-sparx5-lan969x-add-support-for-resizing-the-FDMA.patch`,
+    `0027-net-sparx5-lan969x-scale-the-queue-watermarks-with-t.patch`,
+    `0028-net-sparx5-lan969x-scale-the-TAS-guard-band-with-the.patch`,
+    `0029-net-sparx5-lan969x-add-support-for-changing-the-MTU.patch`.
+  - 4 upstream 6.18 patches ported to 7.3 (added in 3/4):
+    `0030-v7.5-dt-bindings-hwmon-fan-common-reject-zero-pulses-per-.patch`,
+    `0031-v7.5-dt-bindings-hwmon-add-Microchip-LAN969x-fan-controll.patch`,
+    `0032-v7.5-hwmon-Add-Microchip-LAN969x-fan-controller-driver.patch`,
+    `106-arm64-dts-microchip-lan969x-add-fan-controller.patch`.
+
+- `target/linux/microchipsw/config-7.3`
+  - 14 new defaults appended to config-7.3 (unique `CONFIG_*` symbols added in 4/4).
+  - Enabled the LAN9696x fan controller and thermal step-wise governor
+    (`CONFIG_SENSORS_LAN969X_FAN`, `CONFIG_THERMAL*`) and dropped
+    `CONFIG_ARCH_USES_HIGH_VMA_FLAGS` to match upstream 6.18.
+
+## Feed packages that need patches
+
+The following feed packages require patches to build against Linux 7.3 on microchipsw:
+
+- **`netatop` / `kmod-netatop`**
+  - Failure without patch: implicit declaration of `strncpy`; missing `<linux/string.h>`
+  - Patch: `200-kernel-7.3-string-api.patch`
+  - Location: `feeds/packages/admin/netatop/patches/`
+- **`xtables-addons` / `kmod-nf-nathelper-rtsp`**
+  - Failure without patch: removed `strncpy`; `nf_conntrack_helper.tuple` removed; new `nf_conntrack_helper_register()` signature
+  - Patch: `700-kernel-7.3-string-api.patch`, `701-rtsp-kernel-helper-api.patch`
+  - Location: `feeds/packages/net/xtables-addons/patches/`
+
+### netatop
+
+Linux 7.3 removed the legacy string helpers used by the module. The patch
+includes `<linux/string.h>` and replaces `strncpy` with `memcpy_and_pad()`.
+
+### xtables-addons
+
+Two separate API changes are handled:
+
+- `700-kernel-7.3-string-api.patch` replaces removed `strncpy` usage.
+- `701-rtsp-kernel-helper-api.patch` adapts to the new `nf_conntrack_helper`
+  layout (`nfproto` / `l4proto` instead of `tuple`) and the new
+  `nf_conntrack_helper_register(helper, &ptr)` signature.
+
+## Materialising the feed patches
+
+The `target/linux/generic/hack-7.3/*-kernel-7.3.patch` files are meta-patches.
+They create the actual feed patch files listed above and must be applied once
+to the OpenWrt tree:
+
+```sh
+for p in \
+    target/linux/generic/hack-7.3/netatop-kernel-7.3.patch \
+    target/linux/generic/hack-7.3/xtables-addons-kernel-7.3.patch; do
+    patch -p1 -N < "$p" || true
+done
+```
